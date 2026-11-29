@@ -1,0 +1,17 @@
+{
+  "name": "Linux Cloud Desktop (Codespaces)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "forwardPorts": [6080],
+  "portsAttributes": {
+    "6080": {
+      "label": "noVNC Desktop",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    }
+  },
+  "postCreateCommand": "chmod +x .devcontainer/start-desktop.sh",
+  "remoteUser": "vscode"
+}
