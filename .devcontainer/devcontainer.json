@@ -1,0 +1,24 @@
+{
+  "name": "Ubuntu XFCE Development Desktop",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": ".."
+  },
+  "forwardPorts": [6080, 8000, 3000, 5000, 8001],
+  "portsAttributes": {
+    "6080": {
+      "label": "Ubuntu Desktop (noVNC)",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
+    },
+    "8000": { "label": "Python HTTP Server", "onAutoForward": "notify", "visibility": "private" },
+    "3000": { "label": "Node.js Web App", "onAutoForward": "notify", "visibility": "private" },
+    "5000": { "label": "Flask Web App", "onAutoForward": "notify", "visibility": "private" },
+    "8001": { "label": "FastAPI Web App", "onAutoForward": "notify", "visibility": "private" }
+  },
+  "postCreateCommand": "chmod +x .devcontainer/*.sh",
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "DISPLAY": ":1"
+  }
+}
