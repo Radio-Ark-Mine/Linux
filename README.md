@@ -1,597 +1,366 @@
-<div align="center">🐧 Ubuntu XFCE Cloud Desktop
-
-A Mobile-Friendly Linux Desktop on GitHub Codespaces
-
-Ubuntu 24.04 LTS · XFCE · TigerVNC · noVNC · Firefox
-
-"English Documentation" (#english) | "مستندات فارسی" (#فارسی)
-
-</div>---
-
-<a name="english"></a>
-
-🇬🇧 English Documentation
-
-1. About the Project
-
-Ubuntu XFCE Cloud Desktop is a customizable Linux desktop and development environment designed to run inside GitHub Codespaces.
-
-It provides a graphical Ubuntu desktop accessible through a web browser using noVNC. You can connect from Android phones, tablets, and computers without installing a traditional remote desktop client.
-
-The project is especially useful for mobile developers who need a cloud-based Linux workspace.
-
-2. Features
-
-- Ubuntu 24.04 LTS
-- XFCE graphical desktop environment
-- TigerVNC virtual display server
-- noVNC browser-based remote desktop
-- Firefox web browser
-- Landscape desktop resolution: 1280 × 720
-- Python development environment
-- Node.js and npm
-- GCC and G++ compilers
-- Git and common development utilities
-- Cloud-based development through GitHub Codespaces
-- Browser access from Android devices
-
-3. System Components
-
-Component| Description
-Operating System| Ubuntu 24.04 LTS
-Desktop Environment| XFCE
-Display Server| TigerVNC
-Remote Desktop| noVNC + websockify
-Web Browser| Firefox
-Python| Python 3
-JavaScript Runtime| Node.js
-Package Manager| npm
-C/C++ Compiler| GCC / G++
-Build Tools| Make, CMake
-Version Control| Git
-Workspace| GitHub Codespaces
-
-Verified Environment
-
-The currently tested environment reports:
-
-- Ubuntu 24.04.3 LTS
-- Python 3.12.3
-- Node.js 18.19.1
-- TigerVNC installed
-- XFCE installed
-- noVNC installed
-- Firefox installed
-- Virtual display: 1280 × 720 at 60 Hz
-
-Package versions may change when the container image is rebuilt.
-
-4. Repository Structure
-
-Linux/
-├── .devcontainer/
-│   ├── 0
-│   └── start-desktop.sh
-├── .devcontainer.json
-├── Dockerfile
-└── README.md
-
-The ".devcontainer/0" file is not required for desktop startup.
-
-5. Create a GitHub Codespace
-
-1. Open this repository: https://github.com/Radio-Ark-Mine/Linux
-2. Select the Code button.
-3. Open the Codespaces tab.
-4. Create a new Codespace from the "main" branch.
-5. Wait for the container build to finish.
-6. Open the integrated terminal.
-
-The custom Dockerfile installs Ubuntu and the desktop components automatically.
-
-6. Start the Desktop
-
-Run the following command inside the Codespaces terminal:
-
-cd /workspaces/Linux
-bash .devcontainer/start-desktop.sh
-
-The startup script launches:
-
-- TigerVNC on port 5901
-- XFCE on display ":1"
-- noVNC on port 6080
-
-7. Connect Through a Browser
-
-1. Open the Ports tab in Codespaces.
-2. Find port "6080".
-3. Open the forwarded address.
-4. Wait for the noVNC page to load.
-5. Select Connect.
-
-Keep port 6080 private.
-
-The VNC server is bound to localhost and should not be exposed directly to the internet.
-
-8. Desktop Resolution
-
-Default resolution:
-
-1280 × 720
-
-This is a landscape (16:9) desktop configuration.
-
-To verify the current resolution:
-
-DISPLAY=:1 xdpyinfo | grep dimensions
-
-To inspect supported display modes:
-
-DISPLAY=:1 xrandr
-
-To use another supported resolution, edit the "RESOLUTION" setting in:
-
-".devcontainer/start-desktop.sh"
-
-9. Programming and Development
-
-Python
-
-Check Python:
-
-python3 --version
-
-Create a Python virtual environment:
-
-mkdir my-python-project
-cd my-python-project
-
-python3 -m venv .venv
-source .venv/bin/activate
-
-python -m pip install --upgrade pip
-
-Node.js
-
-Check Node.js and npm:
-
-node --version
-npm --version
-
-Create a basic Node.js project:
-
-mkdir my-node-project
-cd my-node-project
-
-npm init -y
-
-C and C++
-
-Check the compiler:
-
-gcc --version
-g++ --version
-
-Compile a C program:
-
-gcc main.c -o main
-./main
-
-Git
-
-Check Git:
-
-git --version
-
-10. Run a Website
-
-Web applications must listen on "0.0.0.0" to be accessible through Codespaces port forwarding.
-
-For example, run a Python static web server:
-
-python3 -m http.server 8000 --bind 0.0.0.0
-
-Then:
-
-1. Open the Codespaces Ports tab.
-2. Find port "8000".
-3. Open its forwarded URL.
-
-For a Node.js application, configure its server to listen on "0.0.0.0".
-
-Port 6080 is reserved for the remote desktop.
-
-11. Firefox
-
-Launch Firefox inside the XFCE desktop:
-
-firefox
-
-Check its version:
-
-firefox --version
-
-12. Useful Commands
-
-Task| Command
-Start desktop| "bash .devcontainer/start-desktop.sh"
-Check Ubuntu| "cat /etc/os-release"
-Check resolution| "DISPLAY=:1 xrandr"
-Check VNC| "pgrep -af Xvnc"
-Check noVNC| "pgrep -af websockify"
-Check Python| "python3 --version"
-Check Node.js| "node --version"
-Check Firefox| "firefox --version"
-Check memory| "free -h"
-Check disk| "df -h"
-
-13. Troubleshooting
-
-Codespace starts in Recovery Mode
-
-Open the Codespaces Creation Log and look for the first actual build error.
-
-After correcting the Dockerfile or Dev Container configuration, run:
-
-"Codespaces: Rebuild Container"
-
-Port 6080 is unavailable
-
-Check the running processes:
-
-pgrep -af 'Xvnc|websockify'
-
-Check the forwarded ports in Codespaces.
-
-Black screen
-
-Inspect the desktop processes:
-
-pgrep -af 'Xvnc|startxfce4|websockify'
-
-Check the terminal output from the desktop startup script.
-
-Incorrect resolution
-
-Run:
-
-DISPLAY=:1 xrandr
-
-The default target is 1280 × 720.
-
-14. Persistence and Limitations
-
-GitHub Codespaces is a cloud development environment, not a permanent VPS.
-
-Important points:
-
-- Files inside "/workspaces/Linux" persist when the same Codespace is stopped and resumed.
-- Commit and push important project changes to GitHub.
-- Container changes and installed packages outside the persistent workspace may be lost during a rebuild.
-- Stopping a Codespace stops running applications and desktop services.
-- Idle timeout and maximum session duration depend on GitHub Codespaces policies and account limits.
-- A running desktop does not guarantee continuous 24/7 availability.
-
-15. Security
-
-- Keep the noVNC forwarded port private.
-- Do not expose the VNC port directly.
-- Never commit API keys, passwords, tokens, or private SSH keys.
-- Use environment variables or secure secret storage for credentials.
-- Do not use this development environment as a production server.
-
-16. Project Goals
-
-The project aims to provide:
-
-- A practical Linux desktop accessible from mobile devices.
-- A reusable Ubuntu development environment.
-- A graphical workspace for web development.
-- Browser-based remote desktop access.
-- A simple setup that can be recreated through GitHub Codespaces.
+# Ubuntu 24.04 Cloud Desktop
+
+A browser-accessible Ubuntu XFCE desktop running inside GitHub Codespaces. The environment is designed to be managed from a mobile device or any modern web browser.
+
+**Operating system:** Ubuntu 24.04 LTS  
+**Desktop:** XFCE  
+**Remote desktop:** TigerVNC + noVNC  
+**Default display:** 1280 × 720  
+**Browser access port:** 6080
 
 ---
 
-<a name="فارسی"></a>
+## English
 
-🇮🇷 مستندات فارسی
+### Features
 
-۱. معرفی پروژه
+- Ubuntu 24.04 LTS development environment
+- XFCE graphical desktop
+- Browser-based desktop access through noVNC
+- TigerVNC virtual display
+- Firefox browser
+- Python 3 and pip
+- Node.js and npm
+- Git, Nano, and common command-line utilities
+- C/C++ build tools, CMake, and pkg-config
+- GitHub Codespaces port forwarding
 
-پروژه Ubuntu XFCE Cloud Desktop یک محیط لینوکس ابری با دسکتاپ گرافیکی است که برای اجرا در GitHub Codespaces طراحی شده است.
+### Installed components
 
-این پروژه امکان استفاده از Ubuntu 24.04 را از طریق مرورگر فراهم می‌کند.
+| Component | Purpose |
+|---|---|
+| Ubuntu 24.04 | Base operating system |
+| XFCE | Lightweight desktop environment |
+| TigerVNC | Virtual display server |
+| noVNC | Browser-based VNC client |
+| websockify | WebSocket connection for noVNC |
+| Firefox | Web browser |
+| Python 3 | Python runtime |
+| Node.js / npm | JavaScript runtime and package manager |
+| Git | Version control |
+| GCC / G++ / Make | C and C++ build tools |
+| CMake | Build configuration tool |
 
-با استفاده از noVNC می‌توان از طریق گوشی اندرویدی، تبلت یا کامپیوتر به دسکتاپ لینوکس متصل شد؛ بدون نیاز به نصب نرم‌افزار ریموت دسکتاپ جداگانه.
+### Start the desktop
 
-هدف اصلی پروژه فراهم‌کردن یک محیط توسعه لینوکس قابل دسترس برای کاربران موبایل است.
+The desktop startup script is:
 
-۲. امکانات پروژه
+```bash
+.devcontainer/start-desktop.sh
+```
 
-- سیستم‌عامل Ubuntu 24.04 LTS
-- دسکتاپ گرافیکی XFCE
-- سرور نمایش مجازی TigerVNC
-- دسترسی مرورگری از طریق noVNC
-- مرورگر Firefox
-- رزولوشن پیش‌فرض افقی 1280×720
-- محیط برنامه‌نویسی Python
-- محیط اجرای Node.js و npm
-- کامپایلرهای GCC و G++
-- ابزارهای Make و CMake
-- سیستم مدیریت نسخه Git
-- اجرای ابری از طریق GitHub Codespaces
-- قابلیت اتصال از گوشی اندرویدی
+It starts the VNC display, XFCE session, and noVNC web client.
 
-۳. مشخصات فنی
+### Open the desktop
 
-بخش| مشخصات
-سیستم‌عامل| Ubuntu 24.04 LTS
-محیط دسکتاپ| XFCE
-سرور نمایش| TigerVNC
-اتصال گرافیکی| noVNC و websockify
-مرورگر| Firefox
-زبان برنامه‌نویسی| Python
-محیط JavaScript| Node.js
-مدیریت بسته‌ها| npm
-کامپایلر| GCC و G++
-ابزار ساخت| Make و CMake
-مدیریت نسخه| Git
-فضای کاری| GitHub Codespaces
+1. Start or create the GitHub Codespace for this repository.
+2. Wait for the container to finish building.
+3. Open the **Ports** tab in the Codespaces interface.
+4. Find port `6080`.
+5. Open the forwarded address in your browser.
+6. If prompted, use the noVNC **Connect** button.
 
-مشخصات محیط آزمایش‌شده
+The VNC display uses port `5901` internally. The browser connects through noVNC on port `6080`.
 
-- Ubuntu 24.04.3 LTS
-- Python 3.12.3
-- Node.js 18.19.1
-- TigerVNC نصب‌شده
-- XFCE نصب‌شده
-- noVNC نصب‌شده
-- Firefox نصب‌شده
-- نمایشگر مجازی 1280×720 با نرخ 60 هرتز
+### Display resolution
 
-نسخه بسته‌ها ممکن است در ساخت‌های بعدی تغییر کند.
+The startup script currently sets the virtual desktop to:
 
-۴. ساختار مخزن
+```text
+1280x720
+```
 
+To change it, edit the `RESOLUTION` value in:
+
+```text
+.devcontainer/start-desktop.sh
+```
+
+For example:
+
+```bash
+RESOLUTION="1600x900"
+```
+
+The available resolution depends on the Codespace environment and browser display.
+
+### Run a web application
+
+Bind development servers to `0.0.0.0` so that Codespaces can forward the port.
+
+Example with Python:
+
+```bash
+python3 -m http.server 3000 --bind 0.0.0.0
+```
+
+Example with Node.js:
+
+```bash
+npm install
+npm run dev -- --host 0.0.0.0
+```
+
+Then open the **Ports** tab and access the forwarded port.
+
+### Useful commands
+
+Check the operating system:
+
+```bash
+cat /etc/os-release
+```
+
+Check memory:
+
+```bash
+free -h
+```
+
+Check the desktop display:
+
+```bash
+echo "$DISPLAY"
+xrandr
+```
+
+Check installed runtimes:
+
+```bash
+python3 --version
+node --version
+npm --version
+git --version
+```
+
+Start Firefox:
+
+```bash
+firefox
+```
+
+### Project structure
+
+```text
 Linux/
 ├── .devcontainer/
-│   ├── 0
 │   └── start-desktop.sh
 ├── .devcontainer.json
 ├── Dockerfile
 └── README.md
+```
 
-فایل ".devcontainer/0" برای راه‌اندازی دسکتاپ ضروری نیست.
+### Important notes
 
-۵. ساخت محیط GitHub Codespaces
+- GitHub Codespaces is a development environment, not a permanent VPS.
+- A Codespace can stop after inactivity or when usage limits are reached.
+- Files stored in the repository workspace are retained according to Codespaces and GitHub storage behavior, but uncommitted changes should always be committed or backed up.
+- Keep forwarded ports private unless public access is intentionally required.
+- Do not store passwords, API keys, access tokens, or other secrets in this repository.
 
-۱. وارد مخزن پروژه شوید:
+### Troubleshooting
 
-https://github.com/Radio-Ark-Mine/Linux
+**Port 6080 is not available**
 
-۲. روی گزینه Code بزنید.
+- Confirm that the desktop startup script is running.
+- Check the Codespaces **Ports** tab.
+- Make sure port `6080` is forwarded.
 
-۳. بخش Codespaces را انتخاب کنید.
+**The desktop is not visible**
 
-۴. از شاخه "main" یک Codespace بسازید.
+- Reload the noVNC browser page.
+- Press **Connect** in noVNC if the connection is not automatic.
+- Check that the VNC and XFCE processes are running.
 
-۵. منتظر بمانید تا ساخت کانتینر تمام شود.
+**The screen size is incorrect**
 
-۶. ترمینال Codespaces را باز کنید.
+- Check the `RESOLUTION` value in `.devcontainer/start-desktop.sh`.
+- Rebuild the Codespace after changing the Dockerfile.
+- Reconnect to noVNC after the environment starts.
 
-Dockerfile به‌صورت خودکار Ubuntu و اجزای دسکتاپ را نصب می‌کند.
+---
 
-۶. اجرای دسکتاپ لینوکس
+## فارسی
 
-در ترمینال Codespaces دستور زیر را اجرا کنید:
+### معرفی پروژه
 
-cd /workspaces/Linux
-bash .devcontainer/start-desktop.sh
+این پروژه یک محیط دسکتاپ Ubuntu 24.04 را در GitHub Codespaces اجرا می‌کند. دسکتاپ XFCE از طریق مرورگر و با استفاده از noVNC در دسترس است؛ بنابراین می‌توان بدون نیاز به کامپیوتر، از طریق گوشی نیز به محیط لینوکس متصل شد.
 
-اسکریپت راه‌اندازی سرویس‌های زیر را اجرا می‌کند:
+**سیستم‌عامل:** Ubuntu 24.04 LTS  
+**محیط دسکتاپ:** XFCE  
+**اتصال گرافیکی:** TigerVNC و noVNC  
+**وضوح تصویر پیش‌فرض:** 1280×720  
+**پورت دسترسی مرورگر:** 6080
 
-- TigerVNC روی پورت 5901
-- محیط XFCE روی نمایشگر ":1"
-- سرویس noVNC روی پورت 6080
+### امکانات
 
-۷. اتصال به دسکتاپ از طریق مرورگر
+- محیط لینوکس Ubuntu 24.04
+- دسکتاپ سبک XFCE
+- اتصال به دسکتاپ از طریق مرورگر
+- سرور نمایش مجازی TigerVNC
+- مرورگر Firefox
+- زبان برنامه‌نویسی Python و ابزار pip
+- محیط Node.js و ابزار npm
+- ابزار Git و ویرایشگر Nano
+- ابزارهای توسعه C و C++
+- ابزارهای Make و CMake
+- امکان اجرای پروژه‌های برنامه‌نویسی در Codespaces
 
-۱. وارد تب Ports شوید.
+### اجزای اصلی
 
-۲. پورت "6080" را پیدا کنید.
+| ابزار | کاربرد |
+|---|---|
+| Ubuntu 24.04 | سیستم‌عامل اصلی |
+| XFCE | محیط دسکتاپ |
+| TigerVNC | ایجاد نمایشگر مجازی |
+| noVNC | نمایش دسکتاپ در مرورگر |
+| websockify | ارتباط مرورگر با VNC |
+| Firefox | مرورگر وب |
+| Python 3 | اجرای برنامه‌های پایتون |
+| Node.js و npm | اجرای پروژه‌های جاوااسکریپت |
+| Git | مدیریت نسخه و کد |
+| GCC و G++ | کامپایل برنامه‌های C و C++ |
+| CMake | مدیریت فرایند ساخت پروژه |
 
-۳. آدرس Forward شده را باز کنید.
+### اجرای دسکتاپ
 
-۴. منتظر بارگذاری صفحه noVNC بمانید.
+برای اجرای محیط گرافیکی، اسکریپت زیر استفاده می‌شود:
 
-۵. گزینه Connect را انتخاب کنید.
+```bash
+.devcontainer/start-desktop.sh
+```
 
-پورت 6080 باید Private باقی بماند.
+این اسکریپت سرویس‌های TigerVNC، دسکتاپ XFCE و noVNC را اجرا می‌کند.
 
-سرور VNC فقط روی localhost گوش می‌دهد و نباید مستقیماً در اینترنت عمومی قرار بگیرد.
+### اتصال از طریق مرورگر
 
-۸. رزولوشن و حالت افقی
+1. مخزن را در GitHub Codespaces باز کنید.
+2. منتظر بمانید تا ساخت محیط کامل شود.
+3. وارد بخش **Ports** شوید.
+4. پورت `6080` را پیدا کنید.
+5. نشانی Forward شده را در مرورگر باز کنید.
+6. در صورت نمایش صفحه noVNC، روی **Connect** بزنید.
 
-رزولوشن پیش‌فرض پروژه:
+پورت داخلی VNC برابر `5901` است و اتصال مرورگر از طریق پورت `6080` انجام می‌شود.
 
-1280 × 720
+### تغییر وضوح تصویر
 
-این رزولوشن دارای نسبت تصویر 16:9 و حالت افقی است.
+وضوح پیش‌فرض دسکتاپ در فایل زیر تنظیم شده است:
 
-برای بررسی رزولوشن:
+```text
+.devcontainer/start-desktop.sh
+```
 
-DISPLAY=:1 xdpyinfo | grep dimensions
+مقدار فعلی:
 
-برای مشاهده حالت‌های قابل پشتیبانی:
+```bash
+RESOLUTION="1280x720"
+```
 
-DISPLAY=:1 xrandr
+برای تغییر وضوح، مقدار را ویرایش کنید؛ برای نمونه:
 
-برای تغییر رزولوشن، مقدار "RESOLUTION" را در فایل زیر تغییر دهید:
+```bash
+RESOLUTION="1600x900"
+```
 
-".devcontainer/start-desktop.sh"
+وضوح قابل استفاده به محیط Codespaces و اندازه صفحه مرورگر بستگی دارد.
 
-۹. برنامه‌نویسی و توسعه نرم‌افزار
+### اجرای وب‌سایت یا برنامه
 
-Python
+برای اینکه Codespaces بتواند پورت برنامه را Forward کند، برنامه باید روی `0.0.0.0` اجرا شود.
 
-مشاهده نسخه Python:
+نمونه اجرای سرور Python:
 
+```bash
+python3 -m http.server 3000 --bind 0.0.0.0
+```
+
+نمونه اجرای پروژه Node.js:
+
+```bash
+npm install
+npm run dev -- --host 0.0.0.0
+```
+
+سپس از بخش **Ports** پورت موردنظر را باز کنید.
+
+### دستورات کاربردی
+
+مشاهده نسخه سیستم‌عامل:
+
+```bash
+cat /etc/os-release
+```
+
+مشاهده میزان حافظه:
+
+```bash
+free -h
+```
+
+بررسی نمایشگر گرافیکی:
+
+```bash
+echo "$DISPLAY"
+xrandr
+```
+
+بررسی نسخه ابزارها:
+
+```bash
 python3 --version
-
-ساخت محیط مجازی:
-
-mkdir my-python-project
-cd my-python-project
-
-python3 -m venv .venv
-source .venv/bin/activate
-
-python -m pip install --upgrade pip
-
-Node.js
-
-بررسی نسخه‌ها:
-
 node --version
 npm --version
-
-ساخت پروژه:
-
-mkdir my-node-project
-cd my-node-project
-
-npm init -y
-
-زبان‌های C و C++
-
-بررسی کامپایلرها:
-
-gcc --version
-g++ --version
-
-کامپایل برنامه C:
-
-gcc main.c -o main
-./main
-
-Git
-
-بررسی نسخه Git:
-
 git --version
-
-۱۰. اجرای وب‌سایت و پروژه‌های تحت وب
-
-برای دسترسی به وب‌سرورها از طریق Port Forwarding، برنامه باید روی آدرس زیر گوش دهد:
-
-0.0.0.0
-
-برای اجرای یک وب‌سرور ساده Python:
-
-python3 -m http.server 8000 --bind 0.0.0.0
-
-سپس وارد تب Ports شوید، پورت 8000 را پیدا کنید و آدرس آن را باز کنید.
-
-برای برنامه‌های Node.js نیز باید سرور روی "0.0.0.0" اجرا شود.
-
-پورت 6080 مخصوص دسکتاپ گرافیکی است.
-
-۱۱. مرورگر Firefox
+```
 
 اجرای Firefox:
 
+```bash
 firefox
+```
 
-بررسی نسخه:
+### ساختار پروژه
 
-firefox --version
+```text
+Linux/
+├── .devcontainer/
+│   └── start-desktop.sh
+├── .devcontainer.json
+├── Dockerfile
+└── README.md
+```
 
-۱۲. دستورات کاربردی
+### نکات مهم
 
-عملیات| دستور
-اجرای دسکتاپ| "bash .devcontainer/start-desktop.sh"
-بررسی Ubuntu| "cat /etc/os-release"
-بررسی رزولوشن| "DISPLAY=:1 xrandr"
-بررسی VNC| "pgrep -af Xvnc"
-بررسی noVNC| "pgrep -af websockify"
-بررسی Python| "python3 --version"
-بررسی Node.js| "node --version"
-بررسی Firefox| "firefox --version"
-بررسی RAM| "free -h"
-بررسی فضای دیسک| "df -h"
+- GitHub Codespaces یک محیط توسعه ابری است و VPS دائمی محسوب نمی‌شود.
+- ممکن است محیط به دلیل عدم فعالیت یا محدودیت‌های استفاده متوقف شود.
+- تغییرات ذخیره‌شده در Workspace مطابق سازوکار ذخیره‌سازی GitHub و Codespaces باقی می‌مانند؛ با این حال، تغییرات مهم را Commit یا پشتیبان‌گیری کنید.
+- پورت‌ها را به‌صورت پیش‌فرض Private نگه دارید، مگر اینکه عمداً به دسترسی عمومی نیاز داشته باشید.
+- رمز عبور، کلید API و توکن‌های دسترسی را در مخزن قرار ندهید.
 
-۱۳. رفع مشکلات احتمالی
+### رفع مشکلات رایج
 
-اجرای Codespaces در حالت Recovery Mode
+**پورت 6080 نمایش داده نمی‌شود**
 
-گزارش Creation Log را باز کنید و اولین خطای واقعی ساخت را بررسی کنید.
+- مطمئن شوید اسکریپت اجرای دسکتاپ فعال است.
+- بخش **Ports** را بررسی کنید.
+- مطمئن شوید پورت `6080` به Codespaces اضافه و Forward شده است.
 
-پس از اصلاح Dockerfile یا تنظیمات Dev Container، دستور زیر را اجرا کنید:
+**دسکتاپ نمایش داده نمی‌شود**
 
-"Codespaces: Rebuild Container"
+- صفحه noVNC را دوباره بارگذاری کنید.
+- در صورت نیاز روی **Connect** بزنید.
+- وضعیت اجرای سرویس‌های VNC و XFCE را بررسی کنید.
 
-نمایش ندادن پورت 6080
+**وضوح تصویر درست نیست**
 
-پردازش‌ها را بررسی کنید:
-
-pgrep -af 'Xvnc|websockify'
-
-همچنین وضعیت پورت‌ها را در Codespaces بررسی کنید.
-
-نمایش صفحه سیاه
-
-پردازش‌های دسکتاپ را بررسی کنید:
-
-pgrep -af 'Xvnc|startxfce4|websockify'
-
-خروجی ترمینال اسکریپت راه‌اندازی را نیز بررسی کنید.
-
-مشکل رزولوشن
-
-دستور زیر را اجرا کنید:
-
-DISPLAY=:1 xrandr
-
-رزولوشن پیش‌فرض 1280×720 است.
-
-۱۴. ذخیره‌سازی و محدودیت‌ها
-
-GitHub Codespaces یک محیط توسعه ابری است و VPS دائمی محسوب نمی‌شود.
-
-نکات مهم:
-
-- فایل‌های ذخیره‌شده در "/workspaces/Linux" هنگام Stop و شروع مجدد همان Codespace حفظ می‌شوند.
-- تغییرات مهم را Commit و Push کنید.
-- تغییرات و بسته‌های نصب‌شده خارج از فضای کاری ممکن است هنگام Rebuild از بین بروند.
-- با توقف Codespace، برنامه‌های در حال اجرا و دسکتاپ متوقف می‌شوند.
-- زمان خاموشی خودکار و حداکثر مدت نشست به محدودیت‌های GitHub و حساب کاربری وابسته است.
-- اجرای دسکتاپ به معنی دسترسی دائمی ۲۴ ساعته نیست.
-
-۱۵. امنیت
-
-- پورت noVNC را Private نگه دارید.
-- پورت VNC را مستقیماً در اینترنت منتشر نکنید.
-- رمز عبور، توکن، کلید خصوصی و اطلاعات محرمانه را در GitHub قرار ندهید.
-- برای اطلاعات حساس از متغیرهای محیطی یا فضای ذخیره امن استفاده کنید.
-- این محیط برای توسعه است، نه میزبانی Production.
-
-۱۶. اهداف پروژه
-
-اهداف اصلی این پروژه عبارت‌اند از:
-
-- فراهم‌کردن دسکتاپ لینوکس برای کاربران موبایل.
-- ایجاد محیط توسعه قابل استفاده مجدد بر پایه Ubuntu.
-- فراهم‌کردن فضای گرافیکی برای توسعه وب و نرم‌افزار.
-- دسترسی به دسکتاپ از طریق مرورگر.
-- ساده‌سازی راه‌اندازی محیط لینوکس در GitHub Codespaces.
+- مقدار `RESOLUTION` را در فایل `.devcontainer/start-desktop.sh` بررسی کنید.
+- پس از تغییر Dockerfile، محیط Codespaces را Rebuild کنید.
+- پس از اجرای مجدد محیط، دوباره به noVNC متصل شوید.
 
 ---
 
-<div align="center">Made for mobile-first Linux development
+## License
 
-Radio-Ark-Mine
-
-"GitHub Repository" (https://github.com/Radio-Ark-Mine/Linux)
-
-</div>
+No license has been specified for this project yet.
