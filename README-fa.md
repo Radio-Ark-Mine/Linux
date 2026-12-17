@@ -1,6 +1,6 @@
 <p align="center">
-  <a href="README.md">🇬🇧 English</a> |
-  <a href="README-fa.md">🇮🇷 فارسی</a>
+  <a href="README.md">English</a> |
+  <a href="README-fa.md">فارسی</a>
 </p>
 
 # میزکار ابری Ubuntu 24.04 با XFCE
