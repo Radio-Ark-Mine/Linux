@@ -24,5 +24,5 @@ cat > README.md <<'TXT'
 Activate the virtual environment with `source .venv/bin/activate`, then run `python app.py`.
 Forward port 8000 in Codespaces and open its forwarded URL.
 TXT
-echo "Created $PROJECT"
-echo "Run: cd '$PROJECT' && source .venv/bin/activate && python app.py"
+echo "Created ${PROJECT}"
+echo "Run: cd '${PROJECT}' && source .venv/bin/activate && python app.py"

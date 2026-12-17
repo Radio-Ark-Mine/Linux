@@ -2,82 +2,98 @@
 set -Eeuo pipefail
 
 DISPLAY_NUM="${DISPLAY_NUM:-:1}"
-VNC_PORT="${VNC_PORT:-5901}"
 NOVNC_PORT="${NOVNC_PORT:-6080}"
 GEOMETRY="${DESKTOP_GEOMETRY:-1280x720}"
 NOVNC_ROOT="${NOVNC_ROOT:-/usr/share/novnc}"
-LOG_DIR="${HOME}/.local/state/linux-desktop"
-mkdir -p "${HOME}/.vnc" "${LOG_DIR}"
+STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/linux-desktop"
+VNC_PORT=""
 
 log() { printf '[desktop] %s\n' "$*"; }
 fail() { log "ERROR: $*"; exit 1; }
 
-for cmd in tigervncserver websockify xrandr; do
-  command -v "$cmd" >/dev/null 2>&1 || fail "$cmd is not installed."
+[[ "$DISPLAY_NUM" =~ ^:[0-9]+$ ]] || fail "DISPLAY_NUM must look like :1 (got: ${DISPLAY_NUM})."
+[[ "$GEOMETRY" =~ ^[0-9]+x[0-9]+$ ]] || fail "DESKTOP_GEOMETRY must look like 1280x720."
+GEOMETRY_WIDTH="${GEOMETRY%x*}"
+GEOMETRY_HEIGHT="${GEOMETRY#*x}"
+(( GEOMETRY_WIDTH > GEOMETRY_HEIGHT )) || fail "Portrait and square desktop geometries are not supported; choose landscape."
+[[ "$NOVNC_PORT" =~ ^[0-9]+$ ]] && (( NOVNC_PORT >= 1 && NOVNC_PORT <= 65535 )) || fail "NOVNC_PORT must be 1-65535."
+DISPLAY_ID="${DISPLAY_NUM#:}"
+VNC_PORT=$((5900 + DISPLAY_ID))
+
+for cmd in tigervncserver websockify xrandr dbus-run-session startxfce4 timeout; do
+  command -v "$cmd" >/dev/null 2>&1 || fail "Required command '$cmd' is missing."
 done
-[[ -d "$NOVNC_ROOT" ]] || fail "noVNC files not found at $NOVNC_ROOT."
+[[ -d "$NOVNC_ROOT" ]] || fail "noVNC web root not found: ${NOVNC_ROOT}"
+[[ -f "${NOVNC_ROOT}/vnc.html" ]] || fail "noVNC entry point vnc.html not found in ${NOVNC_ROOT}"
+
+mkdir -p "${HOME}/.vnc" "$STATE_DIR"
+chmod 700 "${HOME}/.vnc"
 
 cat > "${HOME}/.vnc/xstartup" <<'XSTART'
-#!/bin/sh
+#!/usr/bin/env bash
+set -Eeuo pipefail
 unset SESSION_MANAGER
 unset DBUS_SESSION_BUS_ADDRESS
 exec dbus-run-session -- startxfce4
 XSTART
 chmod 700 "${HOME}/.vnc/xstartup"
 
-# Start VNC only if display :1 is not already running.
-if ! pgrep -f '[X]tigervnc :1' >/dev/null 2>&1; then
-  log "Starting TigerVNC on ${DISPLAY_NUM} (${GEOMETRY})..."
-  tigervncserver "${DISPLAY_NUM}" \
+if ! timeout 1 bash -c "</dev/tcp/127.0.0.1/${VNC_PORT}" 2>/dev/null; then
+  log "Starting TigerVNC display ${DISPLAY_NUM} at ${GEOMETRY}..."
+  tigervncserver "$DISPLAY_NUM" \
     -localhost yes \
-    -geometry "${GEOMETRY}" \
+    -geometry "$GEOMETRY" \
     -depth 24 \
     -SecurityTypes None \
     -xstartup "${HOME}/.vnc/xstartup" \
-    > "${LOG_DIR}/vnc-start.log" 2>&1 || {
-      cat "${LOG_DIR}/vnc-start.log"
-      fail "TigerVNC could not start."
+    >"${STATE_DIR}/vnc-start.log" 2>&1 || {
+      cat "${STATE_DIR}/vnc-start.log" >&2 || true
+      fail "TigerVNC failed to start. See ${STATE_DIR}/vnc-start.log."
     }
 else
-  log "TigerVNC is already running."
+  log "TigerVNC is already listening on 127.0.0.1:${VNC_PORT}; keeping the existing display."
 fi
 
-# Wait for the VNC TCP listener.
 ready=0
-for _ in $(seq 1 20); do
-  if timeout 1 bash -c "</dev/tcp/127.0.0.1/${VNC_PORT}" 2>/dev/null; then
-    ready=1
-    break
-  fi
+for _ in $(seq 1 30); do
+  if timeout 1 bash -c "</dev/tcp/127.0.0.1/${VNC_PORT}" 2>/dev/null; then ready=1; break; fi
   sleep 1
 done
-[[ "$ready" -eq 1 ]] || {
-  cat "${LOG_DIR}/vnc-start.log" 2>/dev/null || true
-  fail "VNC port ${VNC_PORT} did not become ready."
-}
+(( ready == 1 )) || fail "VNC did not become ready on 127.0.0.1:${VNC_PORT}."
 
-# Apply the requested mode if the VNC output supports it.
-DISPLAY="${DISPLAY_NUM}" xrandr --output VNC-0 --mode "${GEOMETRY}" \
-  >/dev/null 2>&1 || log "Could not apply ${GEOMETRY}; keeping the current VNC mode."
+# The virtual display remains landscape. noVNC's resize=remote setting can
+# request a browser-sized RandR mode when supported by the server/browser.
+DISPLAY="$DISPLAY_NUM" xrandr >/dev/null 2>&1 || log "XRandR query unavailable; retaining TigerVNC startup geometry."
 
-# Start noVNC/websockify once.
-if ! pgrep -f '[w]ebsockify.*6080' >/dev/null 2>&1; then
-  log "Starting noVNC on port ${NOVNC_PORT}..."
-  nohup websockify --web="${NOVNC_ROOT}" "${NOVNC_PORT}" \
-    "127.0.0.1:${VNC_PORT}" \
-    > "${LOG_DIR}/novnc.log" 2>&1 </dev/null &
-  echo "$!" > "${LOG_DIR}/websockify.pid"
-else
-  log "noVNC is already running."
+if [[ -f "${STATE_DIR}/websockify.pid" ]]; then
+  old_pid="$(cat "${STATE_DIR}/websockify.pid" 2>/dev/null || true)"
+  if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null \
+     && ps -p "$old_pid" -o args= 2>/dev/null | grep -q '[w]ebsockify'; then
+    log "Existing websockify process found (PID ${old_pid})."
+  else
+    rm -f "${STATE_DIR}/websockify.pid"
+  fi
 fi
 
-sleep 2
-if ! timeout 1 bash -c "</dev/tcp/127.0.0.1/${NOVNC_PORT}" 2>/dev/null; then
-  cat "${LOG_DIR}/novnc.log" 2>/dev/null || true
-  fail "noVNC port ${NOVNC_PORT} did not become ready."
+if [[ ! -f "${STATE_DIR}/websockify.pid" ]]; then
+  log "Starting noVNC/websockify on 0.0.0.0:${NOVNC_PORT} (VNC remains localhost-only)..."
+  nohup websockify --web="$NOVNC_ROOT" "0.0.0.0:${NOVNC_PORT}" \
+    "127.0.0.1:${VNC_PORT}" >"${STATE_DIR}/novnc.log" 2>&1 </dev/null &
+  echo "$!" > "${STATE_DIR}/websockify.pid"
 fi
 
-log "Desktop is ready."
-log "Resolution requested: ${GEOMETRY}"
-log "Open forwarded Codespaces port ${NOVNC_PORT} in your browser."
-log "Firefox can be launched with: firefox"
+ready=0
+for _ in $(seq 1 20); do
+  if timeout 1 bash -c "</dev/tcp/127.0.0.1/${NOVNC_PORT}" 2>/dev/null; then ready=1; break; fi
+  sleep 1
+done
+if (( ready != 1 )); then
+  cat "${STATE_DIR}/novnc.log" >&2 2>/dev/null || true
+  fail "noVNC did not become ready on port ${NOVNC_PORT}."
+fi
+
+log "Desktop services are ready."
+log "VNC: 127.0.0.1:${VNC_PORT} (localhost only)"
+log "noVNC: port ${NOVNC_PORT} (Codespaces visibility is private by default)"
+log "Requested landscape geometry: ${GEOMETRY}"
+log "Open the forwarded port and use vnc.html?resize=remote&autoconnect=true."

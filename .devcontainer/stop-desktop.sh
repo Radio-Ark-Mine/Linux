@@ -1,20 +1,29 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-LOG_DIR="${HOME}/.local/state/linux-desktop"
+DISPLAY_NUM="${DISPLAY_NUM:-:1}"
+NOVNC_PORT="${NOVNC_PORT:-6080}"
+STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/linux-desktop"
+DISPLAY_ID="${DISPLAY_NUM#:}"
+VNC_PORT=$((5900 + DISPLAY_ID))
 
-# Stop only the noVNC proxy started by this project.
-if [[ -f "${LOG_DIR}/websockify.pid" ]]; then
-  pid="$(cat "${LOG_DIR}/websockify.pid" 2>/dev/null || true)"
+if [[ -f "${STATE_DIR}/websockify.pid" ]]; then
+  pid="$(cat "${STATE_DIR}/websockify.pid" 2>/dev/null || true)"
   if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
-    kill "$pid" || true
+    kill "$pid" 2>/dev/null || true
+    for _ in {1..10}; do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
   fi
-  rm -f "${LOG_DIR}/websockify.pid"
+  rm -f "${STATE_DIR}/websockify.pid"
 fi
 
-# Stop the VNC display :1, leaving other processes untouched.
-if pgrep -f '[X]tigervnc :1' >/dev/null 2>&1; then
-  tigervncserver -kill :1 || true
+if command -v tigervncserver >/dev/null 2>&1; then
+  if timeout 1 bash -c "</dev/tcp/127.0.0.1/${VNC_PORT}" 2>/dev/null; then
+    tigervncserver -kill "$DISPLAY_NUM" || {
+      echo "[desktop] Warning: TigerVNC did not confirm shutdown for ${DISPLAY_NUM}." >&2
+      exit 1
+    }
+  fi
 fi
 
-echo "Linux desktop services stopped."
+echo "[desktop] Desktop services stopped."

@@ -1,24 +1,49 @@
 {
-  "name": "Ubuntu XFCE Development Desktop",
+  "name": "Ubuntu 24.04 XFCE Cloud Desktop",
   "build": {
     "dockerfile": "../Dockerfile",
     "context": ".."
   },
-  "forwardPorts": [6080, 8000, 3000, 5000, 8001],
+  "forwardPorts": [
+    6080,
+    8000,
+    3000,
+    5000,
+    8001
+  ],
   "portsAttributes": {
     "6080": {
-      "label": "Ubuntu Desktop (noVNC)",
+      "label": "Ubuntu XFCE Desktop (noVNC)",
       "onAutoForward": "openBrowser",
       "visibility": "private"
     },
-    "8000": { "label": "Python HTTP Server", "onAutoForward": "notify", "visibility": "private" },
-    "3000": { "label": "Node.js Web App", "onAutoForward": "notify", "visibility": "private" },
-    "5000": { "label": "Flask Web App", "onAutoForward": "notify", "visibility": "private" },
-    "8001": { "label": "FastAPI Web App", "onAutoForward": "notify", "visibility": "private" }
+    "8000": {
+      "label": "Python HTTP Server",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    },
+    "3000": {
+      "label": "Node.js Web App",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    },
+    "5000": {
+      "label": "Flask Web App",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    },
+    "8001": {
+      "label": "FastAPI Web App",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    }
   },
   "postCreateCommand": "chmod +x .devcontainer/*.sh",
+  "postStartCommand": ".devcontainer/start-desktop.sh",
   "remoteUser": "vscode",
   "containerEnv": {
-    "DISPLAY": ":1"
+    "DISPLAY": ":1",
+    "DESKTOP_GEOMETRY": "1280x720",
+    "NOVNC_PORT": "6080"
   }
 }
