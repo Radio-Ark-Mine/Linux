@@ -1,4 +1,4 @@
-# Ubuntu 24.04 LTS desktop + development tools for GitHub Codespaces.
+# Ubuntu 24.04 LTS desktop + development tools + browser audio for GitHub Codespaces.
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
 USER root
@@ -18,6 +18,7 @@ RUN apt-get update \
        python3 python3-pip python3-venv python3-dev pipx \
        build-essential gcc g++ make cmake pkg-config \
        nodejs npm \
+       pulseaudio pulseaudio-utils libasound2-plugins ffmpeg \
        zip unzip jq tree file less \
     && install -d -m 0755 /etc/apt/keyrings \
     && curl -fsSL https://packages.mozilla.org/apt/repo-signing-key.gpg \
@@ -33,8 +34,18 @@ RUN apt-get update \
        > /etc/apt/preferences.d/mozilla \
     && apt-get update \
     && apt-get install -y --no-install-recommends firefox \
+    && printf '%s\n' 'pcm.!default { type pulse }' 'ctl.!default { type pulse }' > /etc/asound.conf \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
+
+RUN install -d -o vscode -g vscode /opt/linux-audio
+
+COPY .devcontainer/audio-server.js /opt/linux-audio/audio-server.js
+COPY .devcontainer/audio.html /opt/linux-audio/audio.html
+COPY .devcontainer/audio-control.js /opt/linux-audio/audio-control.js
+RUN chmod 0644 /opt/linux-audio/audio-server.js /opt/linux-audio/audio.html /opt/linux-audio/audio-control.js \
+    && cp /opt/linux-audio/audio-control.js /usr/share/novnc/audio-control.js \
+    && sed -i 's#</body>#<script defer src="/audio-control.js"></script></body>#' /usr/share/novnc/vnc.html
 
 USER vscode
 WORKDIR /workspaces

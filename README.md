@@ -19,6 +19,7 @@ A lightweight Ubuntu 24.04 LTS development environment for GitHub Codespaces, wi
 - Landscape-first desktop geometry with a configurable startup resolution.
 - Optional noVNC remote resizing (`resize=remote`) where the browser and TigerVNC RandR support it.
 - Scripts for starting, stopping, and changing desktop resolution.
+- Full desktop audio capture through a PulseAudio virtual sink, FFmpeg Opus encoding, and a private browser audio player on port `6090`.
 
 ## Architecture overview
 
@@ -32,9 +33,14 @@ noVNC web client + websockify :6080
         | VNC over loopback only
         v
 TigerVNC :5901 -> X display :1 -> XFCE session
-                                  |
-                                  +-- Firefox
-                                  +-- terminals / development tools
+                                  |             |
+                                  +-- apps      +--> PulseAudio virtual sink
+                                                      |
+                                                      v
+                                             FFmpeg Opus audio :6090
+                                                      |
+                                                      v
+                                             Phone / browser speaker
 ```
 
 The browser never connects directly to the VNC port. `websockify` is the WebSocket-to-TCP bridge. The Codespaces forwarded port is private by default; keep it private unless you intentionally need broader access.
@@ -52,6 +58,9 @@ The browser never connects directly to the VNC port. `websockify` is the WebSock
 Linux/
 ├── .devcontainer/
 │   ├── devcontainer.json
+│   ├── audio-server.js
+│   ├── audio.html
+│   ├── audio-control.js
 │   ├── create-python-project.sh
 │   ├── serve-python.sh
 │   ├── start-desktop.sh
@@ -69,8 +78,9 @@ Linux/
 2. Open the repository and choose **Code → Codespaces → Create codespace**.
 3. Codespaces reads `.devcontainer/devcontainer.json` and builds the image from `Dockerfile`.
 4. After the container starts, `postStartCommand` runs `.devcontainer/start-desktop.sh`.
-5. Open the **Ports** tab and find port `6080`. It is configured as private and normally opens the browser automatically.
-6. If needed, open the forwarded port URL and append `/vnc.html?resize=remote&autoconnect=true`.
+5. Open the **Ports** tab and find port `6080` for the desktop. It is private by default.
+6. Find port `6090` named **Linux Desktop Audio Player** and open it. Tap **Start audio** once to satisfy the browser's playback permission. Keep the audio tab open while using the desktop.
+7. If needed, open the desktop URL and append `/vnc.html?resize=remote&autoconnect=true`.
 
 If the desktop does not start automatically, run:
 
@@ -120,7 +130,7 @@ cat ~/.local/state/linux-desktop/vnc-start.log
 cat ~/.local/state/linux-desktop/novnc.log
 ```
 
-The default display is `:1`; its VNC port is `5901`. The web client listens on `6080`.
+The default display is `:1`; its VNC port is `5901`. The web client listens on `6080`. The audio player listens on `6090` and streams the default PulseAudio sink as 48 kHz stereo Opus (64 kbps by default).
 
 ## Connect with noVNC
 
@@ -134,6 +144,23 @@ The default display is `:1`; its VNC port is `5901`. The web client listens on `
 ```
 
 noVNC may also provide local scaling options in its settings. Local scaling changes how the remote image is fitted in the browser; it does not necessarily change the virtual display's actual resolution.
+
+## Browser audio (all Linux applications)
+
+The project creates a PulseAudio virtual sink named `linux_audio` before XFCE starts and makes it the default output. Audio from applications using the default PulseAudio output is captured by FFmpeg, encoded as stereo Opus at 48 kHz (64 kbps by default), and streamed over HTTP to the browser. The audio path is separate from VNC because standard VNC/noVNC transports screen updates and input, not desktop sound.
+
+1. Open the desktop on port `6080`. A floating **Enable Audio** link is added to the noVNC page.
+2. Tap **Enable Audio** to open the private audio player on port `6090` (or open it directly from **Ports**).
+3. Tap **Start audio**. Browsers require a user gesture before starting audible playback.
+4. Use the **Open Linux desktop** link or keep the port `6080` desktop tab open separately.
+5. Adjust volume with the player controls. Tap **Stop audio** to end the stream.
+
+Configuration defaults:
+- `AUDIO_PORT=6090`
+- `AUDIO_SINK=linux_audio`
+- `AUDIO_BITRATE=64000` (64 kbps; change to `96000` or `128000` for higher music quality)
+
+The audio port must remain **Private** in Codespaces. Do not expose it publicly. The player uses the browser's native Ogg/Opus decoder; no browser extension is required. Playback may pause if Android suspends the browser tab or the Codespace stops. If audio does not start, check `~/.local/state/linux-desktop/pulseaudio.log`, `audio-server.log`, and `ss -lntp | grep 6090`.
 
 ## Mobile usage
 
@@ -268,13 +295,14 @@ If Firefox reports a sandbox or display error, confirm that the desktop session 
 | Port | Service | Default visibility |
 |---:|---|---|
 | `6080` | noVNC browser client | Private |
+| `6090` | Linux desktop audio player / Opus stream | Private |
 | `5901` | TigerVNC | Not forwarded; localhost only |
 | `8000` | Python example / HTTP server | Private when forwarded |
 | `3000` | Node.js development app | Private when forwarded |
 | `5000` | Flask app | Private when forwarded |
 | `8001` | FastAPI app | Private when forwarded |
 
-Only `6080` is required for the desktop. Application ports are included as convenient defaults and can be changed in `.devcontainer/devcontainer.json`. Do not forward port `5901` publicly.
+Ports `6080` and `6090` are used for the desktop and its audio player. Application ports are included as convenient defaults and can be changed in `.devcontainer/devcontainer.json`. Do not forward port `5901` publicly.
 
 ## Useful Linux commands
 
@@ -322,6 +350,26 @@ ss -lntp | grep 5901
 - Use `.devcontainer/set-resolution.sh WIDTHxHEIGHT`.
 - Try the default `1280x720`.
 - `resize=remote` depends on RandR support and is not guaranteed by every browser/server combination.
+
+### Desktop audio is silent
+
+- Open the private forwarded port `6090` and tap **Start audio**.
+- Confirm PulseAudio is running with `pactl info`.
+- Confirm the virtual sink and monitor exist:
+
+```bash
+pactl list short sinks
+pactl list short sources | grep monitor
+```
+
+- Check `~/.local/state/linux-desktop/pulseaudio.log` and `audio-server.log`.
+- Confirm the audio service listens on port `6090`:
+
+```bash
+ss -lntp | grep 6090
+```
+
+- If the audio service did not start, run `.devcontainer/start-desktop.sh` again. If Dockerfile packages changed, rebuild the Codespace container.
 
 ### Firefox does not open
 
