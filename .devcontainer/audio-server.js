@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+"use strict";
+
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+
+const HOST = process.env.AUDIO_HOST || "0.0.0.0";
+const PORT = Number(process.env.AUDIO_PORT || 6090);
+const SINK = process.env.AUDIO_SINK || "linux_audio";
+const BITRATE = process.env.AUDIO_BITRATE || "64000";
+const PAGE = path.join(__dirname, "audio.html");
+
+function send(res, status, type, body) {
+  res.writeHead(status, {
+    "Content-Type": type,
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.end(body);
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  if (url.pathname === "/health") {
+    return send(res, 200, "application/json; charset=utf-8", JSON.stringify({
+      status: "ok",
+      audioSink: SINK,
+      sampleRate: 48000,
+      channels: 2,
+      codec: "Opus",
+      bitrate: BITRATE,
+    }));
+  }
+
+  if (url.pathname === "/" || url.pathname === "/audio.html") {
+    fs.readFile(PAGE, (err, data) => {
+      if (err) return send(res, 500, "text/plain; charset=utf-8", "Audio player page is missing.");
+      send(res, 200, "text/html; charset=utf-8", data);
+    });
+    return;
+  }
+
+  if (url.pathname !== "/stream") {
+    return send(res, 404, "text/plain; charset=utf-8", "Not found");
+  }
+
+  const args = [
+    "-hide_banner", "-loglevel", "warning", "-nostats",
+    "-f", "pulse", "-i", `${SINK}.monitor`,
+    "-vn", "-ac", "2", "-ar", "48000",
+    "-c:a", "libopus", "-b:a", BITRATE,
+    "-application", "audio", "-frame_duration", "20",
+    "-vbr", "on",
+    "-flush_packets", "1",
+    "-f", "ogg", "-page_duration", "20000",
+    "pipe:1",
+  ];
+
+  const ffmpeg = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
+  let started = false;
+
+  res.writeHead(200, {
+    "Content-Type": "audio/ogg",
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    "Pragma": "no-cache",
+    "Connection": "keep-alive",
+    "X-Content-Type-Options": "nosniff",
+  });
+
+  ffmpeg.stdout.on("data", (chunk) => {
+    started = true;
+    if (!res.destroyed) res.write(chunk);
+  });
+
+  ffmpeg.stderr.on("data", (chunk) => {
+    const message = chunk.toString().trim();
+    if (message) process.stderr.write(`[audio/ffmpeg] ${message}\n`);
+  });
+
+  ffmpeg.on("error", (err) => {
+    process.stderr.write(`[audio] Could not start FFmpeg: ${err.message}\n`);
+    if (!started && !res.destroyed) res.end();
+  });
+
+  ffmpeg.on("close", (code) => {
+    if (code && code !== 255) {
+      process.stderr.write(`[audio] FFmpeg exited with code ${code}\n`);
+    }
+    if (!res.destroyed) res.end();
+  });
+
+  req.on("close", () => {
+    if (!ffmpeg.killed) ffmpeg.kill("SIGTERM");
+  });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`[audio] HTTP audio player listening on http://${HOST}:${PORT}`);
+  console.log(`[audio] Capturing ${SINK}.monitor as 48 kHz stereo Opus at ${BITRATE}`);
+});
+
+function shutdown() {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500).unref();
+}
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

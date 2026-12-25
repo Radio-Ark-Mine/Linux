@@ -3,6 +3,9 @@ set -Eeuo pipefail
 
 DISPLAY_NUM="${DISPLAY_NUM:-:1}"
 NOVNC_PORT="${NOVNC_PORT:-6080}"
+AUDIO_PORT="${AUDIO_PORT:-6090}"
+AUDIO_SINK="${AUDIO_SINK:-linux_audio}"
+AUDIO_BITRATE="${AUDIO_BITRATE:-64000}"
 GEOMETRY="${DESKTOP_GEOMETRY:-1280x720}"
 NOVNC_ROOT="${NOVNC_ROOT:-/usr/share/novnc}"
 STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/linux-desktop"
@@ -17,6 +20,8 @@ GEOMETRY_WIDTH="${GEOMETRY%x*}"
 GEOMETRY_HEIGHT="${GEOMETRY#*x}"
 (( GEOMETRY_WIDTH > GEOMETRY_HEIGHT )) || fail "Portrait and square desktop geometries are not supported; choose landscape."
 [[ "$NOVNC_PORT" =~ ^[0-9]+$ ]] && (( NOVNC_PORT >= 1 && NOVNC_PORT <= 65535 )) || fail "NOVNC_PORT must be 1-65535."
+[[ "$AUDIO_PORT" =~ ^[0-9]+$ ]] && (( AUDIO_PORT >= 1 && AUDIO_PORT <= 65535 )) || fail "AUDIO_PORT must be 1-65535."
+[[ "$AUDIO_BITRATE" =~ ^[0-9]+$ ]] || fail "AUDIO_BITRATE must be numeric (for example 64000)."
 DISPLAY_ID="${DISPLAY_NUM#:}"
 VNC_PORT=$((5900 + DISPLAY_ID))
 
@@ -28,6 +33,38 @@ done
 
 mkdir -p "${HOME}/.vnc" "$STATE_DIR"
 chmod 700 "${HOME}/.vnc"
+
+# Create a virtual PulseAudio output before XFCE starts. Applications that use
+# the default PulseAudio sink will then be captured by the browser audio stream.
+audio_ready=0
+if command -v pulseaudio >/dev/null 2>&1 && command -v pactl >/dev/null 2>&1; then
+  pulseaudio --start --exit-idle-time=-1 --log-target="file:${STATE_DIR}/pulseaudio.log" >/dev/null 2>&1 || true
+  for _ in $(seq 1 15); do
+    if pactl info >/dev/null 2>&1; then audio_ready=1; break; fi
+    sleep 1
+  done
+  if (( audio_ready == 1 )); then
+    if ! pactl list short sinks | awk -v sink="$AUDIO_SINK" '$2 == sink { found=1 } END { exit !found }'; then
+      pactl load-module module-null-sink \
+        "sink_name=${AUDIO_SINK}" \
+        "sink_properties=device.description=Linux_Desktop_Audio" \
+        >/dev/null || log "Could not create PulseAudio virtual sink."
+    fi
+    if pactl list short sinks | awk -v sink="$AUDIO_SINK" '$2 == sink { found=1 } END { exit !found }'; then
+      pactl set-default-sink "$AUDIO_SINK" >/dev/null 2>&1 || log "Could not set the default audio sink."
+      export PULSE_SINK="$AUDIO_SINK"
+      export AUDIO_SINK
+      log "PulseAudio virtual output is ready: ${AUDIO_SINK}"
+    else
+      audio_ready=0
+      log "WARNING: Virtual PulseAudio sink could not be created; browser audio is disabled."
+    fi
+  else
+    log "WARNING: PulseAudio did not start; desktop will continue without browser audio."
+  fi
+else
+  log "WARNING: PulseAudio tools are missing; desktop will continue without browser audio."
+fi
 
 cat > "${HOME}/.vnc/xstartup" <<'XSTART'
 #!/usr/bin/env bash
@@ -92,8 +129,42 @@ if (( ready != 1 )); then
   fail "noVNC did not become ready on port ${NOVNC_PORT}."
 fi
 
+# Start the browser audio streamer separately from the VNC/WebSocket video path.
+if (( audio_ready == 1 )) && command -v ffmpeg >/dev/null 2>&1 \
+   && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q 'libopus' \
+   && [[ -f /opt/linux-audio/audio-server.js ]]; then
+  if [[ -f "${STATE_DIR}/audio-server.pid" ]]; then
+    old_audio_pid="$(cat "${STATE_DIR}/audio-server.pid" 2>/dev/null || true)"
+    if [[ "$old_audio_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_audio_pid" 2>/dev/null \
+       && ps -p "$old_audio_pid" -o args= 2>/dev/null | grep -q '[a]udio-server.js'; then
+      log "Existing audio server found (PID ${old_audio_pid})."
+    else
+      rm -f "${STATE_DIR}/audio-server.pid"
+    fi
+  fi
+  if [[ ! -f "${STATE_DIR}/audio-server.pid" ]]; then
+    log "Starting browser audio stream on port ${AUDIO_PORT}..."
+    AUDIO_PORT="$AUDIO_PORT" AUDIO_SINK="$AUDIO_SINK" AUDIO_BITRATE="$AUDIO_BITRATE" \
+      nohup node /opt/linux-audio/audio-server.js \
+      >"${STATE_DIR}/audio-server.log" 2>&1 </dev/null &
+    echo "$!" > "${STATE_DIR}/audio-server.pid"
+    audio_port_ready=0
+    for _ in $(seq 1 15); do
+      if timeout 1 bash -c "</dev/tcp/127.0.0.1/${AUDIO_PORT}" 2>/dev/null; then audio_port_ready=1; break; fi
+      sleep 1
+    done
+    if (( audio_port_ready != 1 )); then
+      log "WARNING: Audio server did not become ready; inspect ${STATE_DIR}/audio-server.log."
+      rm -f "${STATE_DIR}/audio-server.pid"
+    fi
+  fi
+else
+  log "WARNING: Audio streamer prerequisites are unavailable; video desktop remains available."
+fi
+
 log "Desktop services are ready."
 log "VNC: 127.0.0.1:${VNC_PORT} (localhost only)"
 log "noVNC: port ${NOVNC_PORT} (Codespaces visibility is private by default)"
+log "Audio player: forwarded port ${AUDIO_PORT} (private); press Start audio in the browser."
 log "Requested landscape geometry: ${GEOMETRY}"
-log "Open the forwarded port and use vnc.html?resize=remote&autoconnect=true."
+log "Open noVNC with vnc.html?resize=remote&autoconnect=true."

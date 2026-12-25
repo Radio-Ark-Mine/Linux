@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Linux Desktop Audio</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px;
+      background: radial-gradient(circle at top, #263449, #101722 55%, #090d13); color: #eef4fb; }
+    main { width: min(100%, 520px); border: 1px solid #35465b; border-radius: 22px;
+      background: rgba(18, 27, 40, .96); padding: 24px; box-shadow: 0 18px 60px #0008; }
+    h1 { margin: 0 0 8px; font-size: clamp(22px, 5vw, 30px); }
+    p { color: #aebdd0; line-height: 1.55; }
+    .status { display: flex; align-items: center; gap: 9px; margin: 20px 0; color: #aebdd0; font-size: 14px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #8492a6; }
+    .dot.on { background: #38d996; box-shadow: 0 0 12px #38d99688; }
+    button, a { display: inline-flex; align-items: center; justify-content: center; min-height: 48px;
+      border-radius: 12px; padding: 0 17px; font-weight: 650; text-decoration: none; cursor: pointer; }
+    button { width: 100%; border: 0; color: #07140f; background: #55dda5; font-size: 16px; }
+    button.stop { color: #fff; background: #39495e; margin-top: 10px; }
+    a { width: 100%; color: #dceaff; border: 1px solid #455a73; margin-top: 12px; }
+    audio { width: 100%; margin-top: 18px; }
+    .hint { font-size: 13px; margin-top: 18px; }
+    .volume { display:flex; align-items:center; gap:12px; margin-top: 12px; color:#aebdd0; font-size:14px; }
+    input { width:100%; accent-color:#55dda5; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Linux Desktop Audio</h1>
+    <p>Stream sound from all Ubuntu applications to this device: Firefox, music players, videos, and system sounds.</p>
+    <div class="status"><span id="dot" class="dot"></span><span id="status">Audio is stopped</span></div>
+    <button id="start">Start audio</button>
+    <button id="stop" class="stop" disabled>Stop audio</button>
+    <audio id="player" controls playsinline preload="none"></audio>
+    <label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="1"></label>
+    <a id="desktop" href="#" target="_blank" rel="noopener">Open Linux desktop</a>
+    <p class="hint">Tap “Start audio” once to allow playback. Keep this tab open while using the desktop. If playback stops, tap Start audio again.</p>
+  </main>
+  <script>
+    const player = document.getElementById("player");
+    const start = document.getElementById("start");
+    const stop = document.getElementById("stop");
+    const status = document.getElementById("status");
+    const dot = document.getElementById("dot");
+    const volume = document.getElementById("volume");
+    const setState = (on, message) => {
+      dot.classList.toggle("on", on);
+      status.textContent = message;
+      start.disabled = on;
+      stop.disabled = !on;
+    };
+
+    const host = location.hostname;
+    let desktopUrl;
+    if (host.includes("-6090.")) {
+      desktopUrl = location.protocol + "//" + host.replace("-6090.", "-6080.") + "/vnc.html?resize=remote&autoconnect=true";
+    } else {
+      desktopUrl = location.protocol + "//" + host + ":6080/vnc.html?resize=remote&autoconnect=true";
+    }
+    document.getElementById("desktop").href = desktopUrl;
+
+    start.addEventListener("click", async () => {
+      try {
+        player.pause();
+        player.src = "/stream?start=" + Date.now();
+        player.load();
+        await player.play();
+        setState(true, "Audio stream is playing");
+      } catch (error) {
+        setState(false, "Playback could not start. Tap Start audio again.");
+        console.error(error);
+      }
+    });
+
+    stop.addEventListener("click", () => {
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      setState(false, "Audio is stopped");
+    });
+
+    volume.addEventListener("input", () => { player.volume = Number(volume.value); });
+    player.addEventListener("playing", () => setState(true, "Audio stream is playing"));
+    player.addEventListener("waiting", () => { status.textContent = "Buffering audio…"; });
+    player.addEventListener("error", () => setState(false, "Audio stream ended or failed. Tap Start audio."));
+    window.addEventListener("pagehide", () => player.pause());
+  </script>
+</body>
+</html>

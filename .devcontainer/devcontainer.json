@@ -6,6 +6,7 @@
   },
   "forwardPorts": [
     6080,
+    6090,
     8000,
     3000,
     5000,
@@ -36,6 +37,11 @@
       "label": "FastAPI Web App",
       "onAutoForward": "notify",
       "visibility": "private"
+    },
+    "6090": {
+      "label": "Linux Desktop Audio Player",
+      "onAutoForward": "notify",
+      "visibility": "private"
     }
   },
   "postCreateCommand": "chmod +x .devcontainer/*.sh",
@@ -44,6 +50,9 @@
   "containerEnv": {
     "DISPLAY": ":1",
     "DESKTOP_GEOMETRY": "1280x720",
-    "NOVNC_PORT": "6080"
+    "NOVNC_PORT": "6080",
+    "AUDIO_PORT": "6090",
+    "AUDIO_SINK": "linux_audio",
+    "AUDIO_BITRATE": "64000"
   }
 }
