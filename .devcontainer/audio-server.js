@@ -12,6 +12,16 @@ const SINK = process.env.AUDIO_SINK || "linux_audio";
 const BITRATE = process.env.AUDIO_BITRATE || "64000";
 const PAGE = path.join(__dirname, "audio.html");
 
+if (!/^[0-9]+$/.test(process.env.AUDIO_PORT || "6090")) {
+  throw new Error("AUDIO_PORT must be numeric.");
+}
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+  throw new Error("AUDIO_PORT must be between 1 and 65535.");
+}
+if (!/^[0-9]+$/.test(BITRATE) || Number(BITRATE) < 1) {
+  throw new Error("AUDIO_BITRATE must be a positive integer.");
+}
+
 function send(res, status, type, body) {
   res.writeHead(status, {
     "Content-Type": type,
@@ -22,7 +32,12 @@ function send(res, status, type, body) {
 }
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  let url;
+  try {
+    url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  } catch {
+    return send(res, 400, "text/plain; charset=utf-8", "Invalid Host header.");
+  }
 
   if (url.pathname === "/health") {
     return send(res, 200, "application/json; charset=utf-8", JSON.stringify({
@@ -92,14 +107,19 @@ const server = http.createServer((req, res) => {
     if (!res.destroyed) res.end();
   });
 
-  req.on("close", () => {
-    if (!ffmpeg.killed) ffmpeg.kill("SIGTERM");
+  res.on("close", () => {
+    if (!ffmpeg.killed && !res.writableEnded) ffmpeg.kill("SIGTERM");
   });
 });
 
 server.listen(PORT, HOST, () => {
   console.log(`[audio] HTTP audio player listening on http://${HOST}:${PORT}`);
   console.log(`[audio] Capturing ${SINK}.monitor as 48 kHz stereo Opus at ${BITRATE}`);
+});
+
+server.on("error", (err) => {
+  process.stderr.write(`[audio] HTTP server failed to start: ${err.message}\n`);
+  process.exit(1);
 });
 
 function shutdown() {

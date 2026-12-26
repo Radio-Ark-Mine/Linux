@@ -23,6 +23,8 @@ GEOMETRY_HEIGHT="${GEOMETRY#*x}"
 [[ "$AUDIO_PORT" =~ ^[0-9]+$ ]] && (( AUDIO_PORT >= 1 && AUDIO_PORT <= 65535 )) || fail "AUDIO_PORT must be 1-65535."
 [[ "$AUDIO_BITRATE" =~ ^[0-9]+$ ]] || fail "AUDIO_BITRATE must be numeric (for example 64000)."
 DISPLAY_ID="${DISPLAY_NUM#:}"
+(( DISPLAY_ID >= 0 && DISPLAY_ID <= 99 )) || fail "DISPLAY_NUM display number must be between :0 and :99."
+(( NOVNC_PORT != AUDIO_PORT )) || fail "NOVNC_PORT and AUDIO_PORT must use different ports."
 VNC_PORT=$((5900 + DISPLAY_ID))
 
 for cmd in tigervncserver websockify xrandr dbus-run-session startxfce4 timeout; do
@@ -38,7 +40,14 @@ chmod 700 "${HOME}/.vnc"
 # the default PulseAudio sink will then be captured by the browser audio stream.
 audio_ready=0
 if command -v pulseaudio >/dev/null 2>&1 && command -v pactl >/dev/null 2>&1; then
-  pulseaudio --start --exit-idle-time=-1 --log-target="file:${STATE_DIR}/pulseaudio.log" >/dev/null 2>&1 || true
+  if pactl info >/dev/null 2>&1; then
+    :
+  else
+    if pulseaudio --start --exit-idle-time=-1 --log-target="file:${STATE_DIR}/pulseaudio.log" >/dev/null 2>&1 \
+       && pactl info >/dev/null 2>&1; then
+      echo "started" > "${STATE_DIR}/pulseaudio.pid"
+    fi
+  fi
   for _ in $(seq 1 15); do
     if pactl info >/dev/null 2>&1; then audio_ready=1; break; fi
     sleep 1
