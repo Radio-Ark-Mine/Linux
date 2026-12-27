@@ -5,6 +5,9 @@
 
 # Ubuntu 24.04 XFCE Cloud Desktop
 
+> **Landscape mobile layout:** XFCE desktop icons are automatically set to 32 px, and the primary panel is set to 28 px when available. This makes the workspace more usable on phone screens without changing the 1280×720 display geometry or browser-audio setup.
+
+
 A lightweight Ubuntu 24.04 LTS development environment for GitHub Codespaces, with an XFCE desktop accessible in a browser through TigerVNC, noVNC, and websockify. It also includes Firefox and common Python, Node.js, and C/C++ development tools.
 
 > The VNC server listens on localhost only. Codespaces forwards the noVNC web port (`6080`), which is configured as **private** by default.
