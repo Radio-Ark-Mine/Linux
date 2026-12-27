@@ -87,6 +87,11 @@
     player.addEventListener("playing", () => setState(true, "Audio stream is playing"));
     player.addEventListener("waiting", () => { status.textContent = "Buffering audio…"; });
     player.addEventListener("error", () => setState(false, "Audio stream ended or failed. Tap Start audio."));
+    // Without these the Start button stays disabled after the stream ends or is paused.
+    player.addEventListener("ended", () => setState(false, "Audio stream ended. Tap Start audio."));
+    player.addEventListener("pause", () => {
+      if (player.hasAttribute("src")) setState(false, "Audio is paused. Tap Start audio.");
+    });
     window.addEventListener("pagehide", () => player.pause());
   </script>
 </body>

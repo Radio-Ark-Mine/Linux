@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 PROJECT="${1:-python-web-demo}"
-mkdir -p "$PROJECT"
-cd "$PROJECT"
+mkdir -p -- "$PROJECT"
+cd -- "$PROJECT"
+for existing in app.py README.md; do
+  if [[ -e "$existing" ]]; then
+    echo "Error: ${PROJECT}/${existing} already exists; choose another directory." >&2
+    exit 1
+  fi
+done
 python3 -m venv .venv
 cat > app.py <<'PYCODE'
 from http.server import BaseHTTPRequestHandler, HTTPServer

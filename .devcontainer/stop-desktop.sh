@@ -10,7 +10,7 @@ STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/linux-desktop"
   exit 2
 }
 
-DISPLAY_ID="${DISPLAY_NUM#:}"
+DISPLAY_ID=$((10#${DISPLAY_NUM#:}))
 (( DISPLAY_ID >= 0 && DISPLAY_ID <= 99 )) || {
   echo "[desktop] ERROR: DISPLAY_NUM display number must be between :0 and :99." >&2
   exit 2

@@ -15,14 +15,14 @@ log() { printf '[desktop] %s\n' "$*"; }
 fail() { log "ERROR: $*"; exit 1; }
 
 [[ "$DISPLAY_NUM" =~ ^:[0-9]+$ ]] || fail "DISPLAY_NUM must look like :1 (got: ${DISPLAY_NUM})."
-[[ "$GEOMETRY" =~ ^[0-9]+x[0-9]+$ ]] || fail "DESKTOP_GEOMETRY must look like 1280x720."
+[[ "$GEOMETRY" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || fail "DESKTOP_GEOMETRY must look like 1280x720."
 GEOMETRY_WIDTH="${GEOMETRY%x*}"
 GEOMETRY_HEIGHT="${GEOMETRY#*x}"
 (( GEOMETRY_WIDTH > GEOMETRY_HEIGHT )) || fail "Portrait and square desktop geometries are not supported; choose landscape."
-[[ "$NOVNC_PORT" =~ ^[0-9]+$ ]] && (( NOVNC_PORT >= 1 && NOVNC_PORT <= 65535 )) || fail "NOVNC_PORT must be 1-65535."
-[[ "$AUDIO_PORT" =~ ^[0-9]+$ ]] && (( AUDIO_PORT >= 1 && AUDIO_PORT <= 65535 )) || fail "AUDIO_PORT must be 1-65535."
+[[ "$NOVNC_PORT" =~ ^[1-9][0-9]*$ ]] && (( NOVNC_PORT >= 1 && NOVNC_PORT <= 65535 )) || fail "NOVNC_PORT must be 1-65535."
+[[ "$AUDIO_PORT" =~ ^[1-9][0-9]*$ ]] && (( AUDIO_PORT >= 1 && AUDIO_PORT <= 65535 )) || fail "AUDIO_PORT must be 1-65535."
 [[ "$AUDIO_BITRATE" =~ ^[0-9]+$ ]] || fail "AUDIO_BITRATE must be numeric (for example 64000)."
-DISPLAY_ID="${DISPLAY_NUM#:}"
+DISPLAY_ID=$((10#${DISPLAY_NUM#:}))
 (( DISPLAY_ID >= 0 && DISPLAY_ID <= 99 )) || fail "DISPLAY_NUM display number must be between :0 and :99."
 (( NOVNC_PORT != AUDIO_PORT )) || fail "NOVNC_PORT and AUDIO_PORT must use different ports."
 VNC_PORT=$((5900 + DISPLAY_ID))
@@ -85,6 +85,16 @@ XSTART
 chmod 700 "${HOME}/.vnc/xstartup"
 
 if ! timeout 1 bash -c "</dev/tcp/127.0.0.1/${VNC_PORT}" 2>/dev/null; then
+  # A stopped Codespace can leave lock files behind that block the next start.
+  lock_file="/tmp/.X${DISPLAY_ID}-lock"
+  if [[ -f "$lock_file" ]]; then
+    lock_pid="$(tr -cd '0-9' <"$lock_file" 2>/dev/null || true)"
+    if [[ -z "$lock_pid" ]] || ! grep -qi 'vnc' <<<"$(ps -p "$lock_pid" -o comm= 2>/dev/null || true)"; then
+      log "Removing stale lock files for display ${DISPLAY_NUM}."
+      rm -f "$lock_file" "/tmp/.X11-unix/X${DISPLAY_ID}" \
+        "${HOME}/.vnc/"*":${DISPLAY_ID}.pid" "${HOME}/.vnc/"*":${VNC_PORT}.pid" || true
+    fi
+  fi
   log "Starting TigerVNC display ${DISPLAY_NUM} at ${GEOMETRY}..."
   tigervncserver "$DISPLAY_NUM" \
     -localhost yes \
@@ -123,7 +133,7 @@ fi
 
 if [[ ! -f "${STATE_DIR}/websockify.pid" ]]; then
   log "Starting noVNC/websockify on 0.0.0.0:${NOVNC_PORT} (VNC remains localhost-only)..."
-  nohup websockify --web="$NOVNC_ROOT" "0.0.0.0:${NOVNC_PORT}" \
+  setsid nohup websockify --web="$NOVNC_ROOT" "0.0.0.0:${NOVNC_PORT}" \
     "127.0.0.1:${VNC_PORT}" >"${STATE_DIR}/novnc.log" 2>&1 </dev/null &
   echo "$!" > "${STATE_DIR}/websockify.pid"
 fi
@@ -140,7 +150,7 @@ fi
 
 # Start the browser audio streamer separately from the VNC/WebSocket video path.
 if (( audio_ready == 1 )) && command -v ffmpeg >/dev/null 2>&1 \
-   && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q 'libopus' \
+   && grep -q 'libopus' <<<"$(ffmpeg -hide_banner -encoders 2>/dev/null || true)" \
    && [[ -f /opt/linux-audio/audio-server.js ]]; then
   if [[ -f "${STATE_DIR}/audio-server.pid" ]]; then
     old_audio_pid="$(cat "${STATE_DIR}/audio-server.pid" 2>/dev/null || true)"
@@ -154,7 +164,7 @@ if (( audio_ready == 1 )) && command -v ffmpeg >/dev/null 2>&1 \
   if [[ ! -f "${STATE_DIR}/audio-server.pid" ]]; then
     log "Starting browser audio stream on port ${AUDIO_PORT}..."
     AUDIO_PORT="$AUDIO_PORT" AUDIO_SINK="$AUDIO_SINK" AUDIO_BITRATE="$AUDIO_BITRATE" \
-      nohup node /opt/linux-audio/audio-server.js \
+      setsid nohup node /opt/linux-audio/audio-server.js \
       >"${STATE_DIR}/audio-server.log" 2>&1 </dev/null &
     echo "$!" > "${STATE_DIR}/audio-server.pid"
     audio_port_ready=0
@@ -164,6 +174,7 @@ if (( audio_ready == 1 )) && command -v ffmpeg >/dev/null 2>&1 \
     done
     if (( audio_port_ready != 1 )); then
       log "WARNING: Audio server did not become ready; inspect ${STATE_DIR}/audio-server.log."
+      kill "$(cat "${STATE_DIR}/audio-server.pid")" 2>/dev/null || true
       rm -f "${STATE_DIR}/audio-server.pid"
     fi
   fi

@@ -31,6 +31,8 @@ function send(res, status, type, body) {
   res.end(body);
 }
 
+const streams = new Set();
+
 const server = http.createServer((req, res) => {
   let url;
   try {
@@ -74,8 +76,14 @@ const server = http.createServer((req, res) => {
     "pipe:1",
   ];
 
+  if (req.method !== "GET") {
+    // A HEAD request must not leave an FFmpeg process running.
+    res.writeHead(req.method === "HEAD" ? 200 : 405, { "Content-Type": "audio/ogg", "Allow": "GET, HEAD" });
+    return res.end();
+  }
+
   const ffmpeg = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "pipe"] });
-  let started = false;
+  streams.add(ffmpeg);
 
   res.writeHead(200, {
     "Content-Type": "audio/ogg",
@@ -85,10 +93,8 @@ const server = http.createServer((req, res) => {
     "X-Content-Type-Options": "nosniff",
   });
 
-  ffmpeg.stdout.on("data", (chunk) => {
-    started = true;
-    if (!res.destroyed) res.write(chunk);
-  });
+  // pipe() honours backpressure, so a slow client cannot grow memory without limit.
+  ffmpeg.stdout.pipe(res);
 
   ffmpeg.stderr.on("data", (chunk) => {
     const message = chunk.toString().trim();
@@ -97,10 +103,12 @@ const server = http.createServer((req, res) => {
 
   ffmpeg.on("error", (err) => {
     process.stderr.write(`[audio] Could not start FFmpeg: ${err.message}\n`);
-    if (!started && !res.destroyed) res.end();
+    streams.delete(ffmpeg);
+    if (!res.destroyed) res.end();
   });
 
   ffmpeg.on("close", (code) => {
+    streams.delete(ffmpeg);
     if (code && code !== 255) {
       process.stderr.write(`[audio] FFmpeg exited with code ${code}\n`);
     }
@@ -123,6 +131,7 @@ server.on("error", (err) => {
 });
 
 function shutdown() {
+  for (const ffmpeg of streams) ffmpeg.kill("SIGTERM");
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref();
 }
