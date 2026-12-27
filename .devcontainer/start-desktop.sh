@@ -80,20 +80,42 @@ cat > "${HOME}/.vnc/xstartup" <<'XSTART'
 set -Eeuo pipefail
 unset SESSION_MANAGER
 unset DBUS_SESSION_BUS_ADDRESS
-exec dbus-run-session -- startxfce4
+
+# Run XFCE inside a fresh D-Bus session. Apply the compact mobile layout
+# after xfconfd is available, so settings are actually created even on the
+# first login (rather than only changing properties that already exist).
+exec dbus-run-session -- bash -c '''
+set -Eeuo pipefail
+startxfce4 &
+xfce_pid=$!
+
+for _ in $(seq 1 60); do
+  if command -v xfconf-query >/dev/null 2>&1 \
+     && xfconf-query -c xsettings -l >/dev/null 2>&1; then
+    # Standard 96-DPI GTK/Xft rendering avoids oversized text and controls.
+    xfconf-query -c xsettings -p /Xft/DPI --create -t int -s 98304 >/dev/null 2>&1 || true
+    xfconf-query -c xsettings -p /Gtk/FontName --create -t string -s "Sans 9" >/dev/null 2>&1 || true
+    xfconf-query -c xsettings -p /Gtk/MonospaceFontName --create -t string -s "Monospace 9" >/dev/null 2>&1 || true
+
+    # Compact desktop icons and labels.
+    xfconf-query -c xfce4-desktop -p /desktop-icons/icon-size --create -t int -s 24 >/dev/null 2>&1 || true
+    xfconf-query -c xfce4-desktop -p /desktop-icons/use-custom-font-size --create -t bool -s true >/dev/null 2>&1 || true
+    xfconf-query -c xfce4-desktop -p /desktop-icons/font-size --create -t double -s 9 >/dev/null 2>&1 || true
+
+    # The first panel is the slim top bar; the second is the bottom launcher dock.
+    xfconf-query -c xfce4-panel -p /panels/panel-1/size --create -t int -s 26 >/dev/null 2>&1 || true
+    xfconf-query -c xfce4-panel -p /panels/panel-1/icon-size --create -t int -s 20 >/dev/null 2>&1 || true
+    xfconf-query -c xfce4-panel -p /panels/panel-2/size --create -t int -s 42 >/dev/null 2>&1 || true
+    xfconf-query -c xfce4-panel -p /panels/panel-2/icon-size --create -t int -s 32 >/dev/null 2>&1 || true
+    break
+  fi
+  sleep 1
+done
+
+wait "$xfce_pid"
+'''
 XSTART
 chmod 700 "${HOME}/.vnc/xstartup"
-
-# Apply the compact mobile layout when the XFCE session starts.
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-mkdir -p "${HOME}/.config/autostart"
-cat > "${HOME}/.config/autostart/mobile-ui.desktop" <<AUTOSTART
-[Desktop Entry]
-Type=Application
-Name=Compact mobile layout
-Exec=bash "${SCRIPT_DIR}/mobile-ui.sh"
-OnlyShowIn=XFCE;
-AUTOSTART
 
 if ! timeout 1 bash -c "</dev/tcp/127.0.0.1/${VNC_PORT}" 2>/dev/null; then
   # A stopped Codespace can leave lock files behind that block the next start.
@@ -128,8 +150,8 @@ for _ in $(seq 1 30); do
 done
 (( ready == 1 )) || fail "VNC did not become ready on 127.0.0.1:${VNC_PORT}."
 
-# Clients should use resize=scale: resize=remote shrinks the desktop to the
-# phone viewport, which makes the whole XFCE interface oversized.
+# The virtual display remains landscape. noVNC's resize=remote setting can
+# request a browser-sized RandR mode when supported by the server/browser.
 DISPLAY="$DISPLAY_NUM" xrandr >/dev/null 2>&1 || log "XRandR query unavailable; retaining TigerVNC startup geometry."
 
 if [[ -f "${STATE_DIR}/websockify.pid" ]]; then
@@ -198,4 +220,4 @@ log "VNC: 127.0.0.1:${VNC_PORT} (localhost only)"
 log "noVNC: port ${NOVNC_PORT} (Codespaces visibility is private by default)"
 log "Audio player: forwarded port ${AUDIO_PORT} (private); press Start audio in the browser."
 log "Requested landscape geometry: ${GEOMETRY}"
-log "Open noVNC with vnc.html?resize=scale&autoconnect=true."
+log "Open noVNC with vnc.html?resize=remote&autoconnect=true."
