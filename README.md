@@ -3,9 +3,9 @@
   <a href="README-fa.md">فارسی</a>
 </p>
 
-# Ubuntu 24.04 XFCE Cloud Desktop
+> **Mobile landscape layout:** XFCE now applies a persistent compact layout at session startup: standard 96-DPI rendering, 24 px desktop icons, a 26 px top panel, a 42 px bottom launcher dock, and smaller GTK fonts. The 1280×720 geometry and audio pipeline are unchanged.
 
-> **Landscape mobile layout:** XFCE desktop icons are automatically set to 32 px, and the primary panel is set to 28 px when available. This makes the workspace more usable on phone screens without changing the 1280×720 display geometry or browser-audio setup.
+# Ubuntu 24.04 XFCE Cloud Desktop
 
 
 A lightweight Ubuntu 24.04 LTS development environment for GitHub Codespaces, with an XFCE desktop accessible in a browser through TigerVNC, noVNC, and websockify. It also includes Firefox and common Python, Node.js, and C/C++ development tools.

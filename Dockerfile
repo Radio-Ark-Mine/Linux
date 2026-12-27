@@ -48,7 +48,7 @@ RUN chmod 0644 /opt/linux-audio/audio-server.js /opt/linux-audio/audio.html /opt
     && cp /opt/linux-audio/audio-control.js /usr/share/novnc/audio-control.js \
     && sed -i 's#</body>#<script defer src="/audio-control.js"></script></body>#' /usr/share/novnc/vnc.html \
     && grep -q 'audio-control.js' /usr/share/novnc/vnc.html \
-    && printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=vnc.html?resize=scale&amp;autoconnect=true">' \
+    && printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=vnc.html?resize=remote&amp;autoconnect=true">' \
        > /usr/share/novnc/index.html
 
 USER vscode
