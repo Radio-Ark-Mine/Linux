@@ -13,6 +13,7 @@ RUN apt-get update \
        tigervnc-standalone-server tigervnc-common \
        novnc websockify \
        dbus dbus-x11 xauth x11-xserver-utils x11-utils \
+       xfonts-base libgl1-mesa-dri \
        fonts-dejavu fonts-liberation \
        git nano procps iproute2 netcat-openbsd \
        python3 python3-pip python3-venv python3-dev pipx \
@@ -45,7 +46,10 @@ COPY .devcontainer/audio.html /opt/linux-audio/audio.html
 COPY .devcontainer/audio-control.js /opt/linux-audio/audio-control.js
 RUN chmod 0644 /opt/linux-audio/audio-server.js /opt/linux-audio/audio.html /opt/linux-audio/audio-control.js \
     && cp /opt/linux-audio/audio-control.js /usr/share/novnc/audio-control.js \
-    && sed -i 's#</body>#<script defer src="/audio-control.js"></script></body>#' /usr/share/novnc/vnc.html
+    && sed -i 's#</body>#<script defer src="/audio-control.js"></script></body>#' /usr/share/novnc/vnc.html \
+    && grep -q 'audio-control.js' /usr/share/novnc/vnc.html \
+    && printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=vnc.html?resize=remote&amp;autoconnect=true">' \
+       > /usr/share/novnc/index.html
 
 USER vscode
 WORKDIR /workspaces
