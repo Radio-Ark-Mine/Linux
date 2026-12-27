@@ -81,39 +81,52 @@ set -Eeuo pipefail
 unset SESSION_MANAGER
 unset DBUS_SESSION_BUS_ADDRESS
 
-# Run XFCE inside a fresh D-Bus session. Apply the compact mobile layout
-# after xfconfd is available, so settings are actually created even on the
-# first login (rather than only changing properties that already exist).
-exec dbus-run-session -- bash -c '''
+exec dbus-run-session -- bash -c '
 set -Eeuo pipefail
 startxfce4 &
 xfce_pid=$!
 
-for _ in $(seq 1 60); do
+# Wait for XFCE settings daemon, then apply compact settings to the actual
+# desktop and every panel discovered from xfconf (never assume panel-1/2).
+for attempt in $(seq 1 90); do
   if command -v xfconf-query >/dev/null 2>&1 \
+     && pgrep -x xfconfd >/dev/null 2>&1 \
      && xfconf-query -c xsettings -l >/dev/null 2>&1; then
-    # Standard 96-DPI GTK/Xft rendering avoids oversized text and controls.
-    xfconf-query -c xsettings -p /Xft/DPI --create -t int -s 98304 >/dev/null 2>&1 || true
-    xfconf-query -c xsettings -p /Gtk/FontName --create -t string -s "Sans 9" >/dev/null 2>&1 || true
-    xfconf-query -c xsettings -p /Gtk/MonospaceFontName --create -t string -s "Monospace 9" >/dev/null 2>&1 || true
-
-    # Compact desktop icons and labels.
-    xfconf-query -c xfce4-desktop -p /desktop-icons/icon-size --create -t int -s 24 >/dev/null 2>&1 || true
-    xfconf-query -c xfce4-desktop -p /desktop-icons/use-custom-font-size --create -t bool -s true >/dev/null 2>&1 || true
-    xfconf-query -c xfce4-desktop -p /desktop-icons/font-size --create -t double -s 9 >/dev/null 2>&1 || true
-
-    # The first panel is the slim top bar; the second is the bottom launcher dock.
-    xfconf-query -c xfce4-panel -p /panels/panel-1/size --create -t int -s 26 >/dev/null 2>&1 || true
-    xfconf-query -c xfce4-panel -p /panels/panel-1/icon-size --create -t int -s 20 >/dev/null 2>&1 || true
-    xfconf-query -c xfce4-panel -p /panels/panel-2/size --create -t int -s 42 >/dev/null 2>&1 || true
-    xfconf-query -c xfce4-panel -p /panels/panel-2/icon-size --create -t int -s 32 >/dev/null 2>&1 || true
     break
   fi
   sleep 1
 done
 
+if command -v xfconf-query >/dev/null 2>&1 && xfconf-query -c xsettings -l >/dev/null 2>&1; then
+  set_setting() {
+    local channel="$1" property="$2" type="$3" value="$4"
+    xfconf-query -c "$channel" -p "$property" --create -t "$type" -s "$value" >/dev/null 2>&1 || true
+  }
+
+  # Normal 96-DPI rendering; compact GTK fonts and desktop icons.
+  set_setting xsettings /Xft/DPI int 98304
+  set_setting xsettings /Gtk/FontName string "Sans 9"
+  set_setting xsettings /Gtk/MonospaceFontName string "Monospace 9"
+  set_setting xfce4-desktop /desktop-icons/icon-size int 24
+  set_setting xfce4-desktop /desktop-icons/use-custom-font-size bool true
+  set_setting xfce4-desktop /desktop-icons/font-size double 9
+
+  # Discover all existing panel IDs dynamically. The same compact dimensions
+  # are applied to top bars and launcher docks, regardless of their IDs.
+  panel_ids="$(xfconf-query -c xfce4-panel -lv 2>/dev/null \
+    | sed -nE "s#^/panels/(panel-[0-9]+)/.*#\\1#p" | sort -Vu || true)"
+  if [[ -n "$panel_ids" ]]; then
+    while IFS= read -r panel_id; do
+      [[ -n "$panel_id" ]] || continue
+      set_setting xfce4-panel "/panels/${panel_id}/size" int 36
+      set_setting xfce4-panel "/panels/${panel_id}/icon-size" int 26
+      set_setting xfce4-panel "/panels/${panel_id}/nrows" int 1
+    done <<< "$panel_ids"
+  fi
+fi
+
 wait "$xfce_pid"
-'''
+'
 XSTART
 chmod 700 "${HOME}/.vnc/xstartup"
 
