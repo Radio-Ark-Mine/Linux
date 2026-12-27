@@ -84,6 +84,17 @@ exec dbus-run-session -- startxfce4
 XSTART
 chmod 700 "${HOME}/.vnc/xstartup"
 
+# Apply the compact mobile layout when the XFCE session starts.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+mkdir -p "${HOME}/.config/autostart"
+cat > "${HOME}/.config/autostart/mobile-ui.desktop" <<AUTOSTART
+[Desktop Entry]
+Type=Application
+Name=Compact mobile layout
+Exec=bash "${SCRIPT_DIR}/mobile-ui.sh"
+OnlyShowIn=XFCE;
+AUTOSTART
+
 if ! timeout 1 bash -c "</dev/tcp/127.0.0.1/${VNC_PORT}" 2>/dev/null; then
   # A stopped Codespace can leave lock files behind that block the next start.
   lock_file="/tmp/.X${DISPLAY_ID}-lock"
@@ -117,8 +128,8 @@ for _ in $(seq 1 30); do
 done
 (( ready == 1 )) || fail "VNC did not become ready on 127.0.0.1:${VNC_PORT}."
 
-# The virtual display remains landscape. noVNC's resize=remote setting can
-# request a browser-sized RandR mode when supported by the server/browser.
+# Clients should use resize=scale: resize=remote shrinks the desktop to the
+# phone viewport, which makes the whole XFCE interface oversized.
 DISPLAY="$DISPLAY_NUM" xrandr >/dev/null 2>&1 || log "XRandR query unavailable; retaining TigerVNC startup geometry."
 
 if [[ -f "${STATE_DIR}/websockify.pid" ]]; then
@@ -187,4 +198,4 @@ log "VNC: 127.0.0.1:${VNC_PORT} (localhost only)"
 log "noVNC: port ${NOVNC_PORT} (Codespaces visibility is private by default)"
 log "Audio player: forwarded port ${AUDIO_PORT} (private); press Start audio in the browser."
 log "Requested landscape geometry: ${GEOMETRY}"
-log "Open noVNC with vnc.html?resize=remote&autoconnect=true."
+log "Open noVNC with vnc.html?resize=scale&autoconnect=true."

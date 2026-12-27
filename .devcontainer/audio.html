@@ -57,9 +57,9 @@
     const host = location.hostname;
     let desktopUrl;
     if (host.includes("-6090.")) {
-      desktopUrl = location.protocol + "//" + host.replace("-6090.", "-6080.") + "/vnc.html?resize=remote&autoconnect=true";
+      desktopUrl = location.protocol + "//" + host.replace("-6090.", "-6080.") + "/vnc.html?resize=scale&autoconnect=true";
     } else {
-      desktopUrl = location.protocol + "//" + host + ":6080/vnc.html?resize=remote&autoconnect=true";
+      desktopUrl = location.protocol + "//" + host + ":6080/vnc.html?resize=scale&autoconnect=true";
     }
     document.getElementById("desktop").href = desktopUrl;
 
